@@ -1,99 +1,78 @@
-const reportFormulaColumns = ["A", "B", "C", "D", "E", "F", "G", "H", "I"];
+const reportFormulaColumns = [];
 
 export const spreadsheetConfig = {
   pages: [
     { id: "Dashboard", label: "Dashboard", tab: "Dashboard", icon: "dashboard" },
     { id: "Orders", label: "Orders", tab: "Orders", icon: "orders" },
-    { id: "Inventory", label: "Inventory", tab: "Inventory", icon: "inventory" },
     { id: "Products", label: "Products", tab: "Products", icon: "products" },
+    { id: "Inventory", label: "Inventory", tab: "Inventory", icon: "inventory" },
+    { id: "Purchases", label: "Purchases", tab: "Purchases", icon: "purchases" },
     { id: "Customers", label: "Customers", tab: "Customers", icon: "customers" },
     { id: "Expenses", label: "Expenses", tab: "Expenses", icon: "expenses" },
-    { id: "Purchases", label: "Purchases", tab: "Purchases", icon: "purchases" },
-    { id: "Delivery", label: "Delivery", tab: "Delivery", icon: "delivery" },
-    { id: "Reports", label: "Reports", tab: "Financial Reports", icon: "reports" },
-    { id: "Instructions", label: "Instructions", tab: "Instructions", icon: "instructions" },
-    { id: "Settings", label: "Settings", tab: "Lists", icon: "settings" }
+    { id: "Reports", label: "Financial Reports", tab: "Financial Reports", icon: "reports" },
+    { id: "DailyTasks", label: "Daily Tasks", tab: "Daily Tasks", icon: "tasks" },
+    { id: "Settings", label: "Lists", tab: "Lists", icon: "settings" }
   ],
   tabs: {
     Dashboard: {
       kind: "dashboard",
-      ranges: ["A4:B9", "D4:E4", "E10:F14", "A20:C32", "E20:F30"]
+      ranges: ["A3:F9", "A11:B13", "I22:N30"]
     },
     Orders: {
-      headerRow: 4,
-      endRow: 504,
-      formulaColumns: ["A", "H", "J", "K", "L", "M", "N", "T", "Z"],
-      editableColumns: ["B", "C", "D", "E", "F", "G", "I", "O", "P", "Q", "R", "S", "U", "V", "W", "X", "Y"],
-      sensitiveColumns: ["D", "E"],
-      presenceColumns: ["B", "C", "D", "E", "F", "G", "I", "O", "P", "Q", "R", "S", "U", "V", "W", "X", "Y"]
+      headerRow: 3, startColumn: "A", endRow: 500,
+      formulaColumns: ["G", "K", "O", "P", "Q", "S", "T", "U"],
+      editableColumns: ["A", "B", "C", "D", "E", "F", "H", "I", "J", "L", "M", "N", "R", "V"],
+      sensitiveColumns: [],
+      presenceColumns: ["A", "B", "C", "F"]
     },
     Products: {
-      headerRow: 4,
-      endRow: 504,
-      formulaColumns: ["K", "N", "O", "P", "Q"],
-      editableColumns: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "L", "M", "R"],
+      headerRow: 5, startColumn: "B", endRow: 50,
+      formulaColumns: ["L", "M", "N", "O"],
+      editableColumns: ["B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "P", "Q"],
       sensitiveColumns: [],
-      presenceColumns: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "L", "M", "R"]
+      presenceColumns: ["B", "C"]
     },
     Inventory: {
-      headerRow: 4,
-      endRow: 504,
-      formulaColumns: ["A", "B", "C", "E", "F", "J", "K", "L", "N"],
-      editableColumns: ["D", "G", "H", "I", "M", "O", "P"],
-      sensitiveColumns: [],
-      presenceColumns: ["A", "D", "G", "H", "I", "M", "O", "P"]
-    },
-    Customers: {
-      headerRow: 4,
-      endRow: 504,
-      formulaColumns: ["F", "G", "H", "I", "J", "K"],
-      editableColumns: ["A", "B", "C", "D", "E", "L"],
-      sensitiveColumns: ["C", "D"],
-      presenceColumns: ["A", "B", "C", "D", "E", "L"]
-    },
-    Expenses: {
-      headerRow: 4,
-      endRow: 504,
-      formulaColumns: ["A"],
-      editableColumns: ["B", "C", "D", "E", "F", "G", "H"],
-      sensitiveColumns: [],
-      presenceColumns: ["A", "B", "C", "D", "E", "F", "G", "H"]
-    },
-    Purchases: {
-      headerRow: 4,
-      endRow: 504,
-      formulaColumns: ["A", "I", "O"],
-      editableColumns: ["B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P"],
-      sensitiveColumns: [],
-      presenceColumns: ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P"]
-    },
-    Delivery: {
-      headerRow: 4,
-      endRow: 504,
-      formulaColumns: ["M"],
-      editableColumns: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "N", "O"],
-      sensitiveColumns: ["C"],
-      presenceColumns: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "N", "O"]
-    },
-    "Financial Reports": {
-      headerRow: 7,
-      endRow: 19,
-      formulaColumns: reportFormulaColumns,
-      editableColumns: [],
+      headerRow: 3, startColumn: "A", endRow: 6,
+      formulaColumns: ["B", "D", "E", "F", "G", "H", "I", "J"],
+      editableColumns: ["C"],
       sensitiveColumns: [],
       presenceColumns: ["A"]
     },
-    Instructions: {
-      headerRow: 4,
-      endRow: 504,
-      formulaColumns: [],
+    Purchases: {
+      headerRow: 3, startColumn: "A", endRow: 500,
+      formulaColumns: ["A", "E", "H"],
+      editableColumns: ["B", "C", "D", "F", "G", "I", "J"],
+      sensitiveColumns: [],
+      presenceColumns: ["A", "B", "D"]
+    },
+    Customers: {
+      headerRow: 3, startColumn: "A", endRow: 500,
+      formulaColumns: ["A", "B", "C", "D", "E", "F", "G", "H", "I"],
       editableColumns: [],
       sensitiveColumns: [],
-      presenceColumns: ["A", "B"]
+      presenceColumns: ["B"]
+    },
+    Expenses: {
+      headerRow: 3, startColumn: "A", endRow: 500,
+      formulaColumns: ["A"],
+      editableColumns: ["B", "C", "D", "E", "F", "G"],
+      sensitiveColumns: [],
+      presenceColumns: ["B", "C", "D", "E"]
+    },
+    "Financial Reports": {
+      kind: "report",
+      ranges: ["A3:B18", "A21:G33"]
+    },
+    "Daily Tasks": {
+      headerRow: 3, startColumn: "A", endRow: 15,
+      formulaColumns: [],
+      editableColumns: ["B"],
+      sensitiveColumns: [],
+      presenceColumns: ["A"]
     },
     Lists: {
-      headerRow: 4,
-      endRow: 504,
+      headerRow: 2, startColumn: "A", endRow: 8,
       formulaColumns: [],
       editableColumns: [],
       sensitiveColumns: [],
