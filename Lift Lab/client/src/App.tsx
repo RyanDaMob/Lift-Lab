@@ -131,7 +131,8 @@ export default function App() {
   const [pageId, setPageId] = useState("Dashboard");
   const [tableData, setTableData] = useState<TableData | null>(null);
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
-  const [reportData, setReportData] = useState<ReportData | null>(null);\n  const [inventoryData, setInventoryData] = useState<InventoryData | null>(null);
+  const [reportData, setReportData] = useState<ReportData | null>(null);
+  const [inventoryData, setInventoryData] = useState<InventoryData | null>(null);
   const [loading, setLoading] = useState(false);
   const [schemaLoading, setSchemaLoading] = useState(false);
   const [error, setError] = useState("");
