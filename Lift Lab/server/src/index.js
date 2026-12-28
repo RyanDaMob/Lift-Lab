@@ -5,6 +5,7 @@ import helmet from "helmet";
 import jwt from "jsonwebtoken";
 import { getPages } from "./spreadsheet-config.js";
 import { appendRow, getSpreadsheetStatus, listTabs, readRows, updateRow } from "./sheets.js";
+import { addInventoryMovement, getInventoryOverview, receiveInventoryShipment } from "./inventory.js";
 
 const app = express();
 app.use(helmet());
@@ -48,6 +49,30 @@ app.get("/api/schema", async (_req, res) => {
       missingTabs: status.missingTabs,
       additionalTabs: status.additionalTabs
     });
+  } catch (e) {
+    res.status(e.statusCode || 500).json({ error: e.message });
+  }
+});
+
+app.get("/api/inventory", async (_req, res) => {
+  try {
+    res.json(await getInventoryOverview());
+  } catch (e) {
+    res.status(e.statusCode || 500).json({ error: e.message });
+  }
+});
+
+app.post("/api/inventory/movements", async (req, res) => {
+  try {
+    res.status(201).json({ ok: true, ...await addInventoryMovement(req.body || {}) });
+  } catch (e) {
+    res.status(e.statusCode || 500).json({ error: e.message });
+  }
+});
+
+app.post("/api/inventory/shipments/:rowNumber/receive", async (req, res) => {
+  try {
+    res.json({ ok: true, ...await receiveInventoryShipment(req.params.rowNumber) });
   } catch (e) {
     res.status(e.statusCode || 500).json({ error: e.message });
   }
