@@ -3,7 +3,6 @@ import {
   Activity,
   BarChart3,
   Boxes,
-  BookOpen,
   CircleDollarSign,
   ClipboardList,
   LogOut,
@@ -13,7 +12,6 @@ import {
   Search,
   Settings as SettingsIcon,
   ShoppingCart,
-  Truck,
   Users,
   X,
   type LucideIcon
@@ -72,9 +70,7 @@ const icons: Record<string, LucideIcon> = {
   customers: Users,
   expenses: CircleDollarSign,
   purchases: ClipboardList,
-  delivery: Truck,
   reports: Activity,
-  instructions: BookOpen,
   tasks: ClipboardList,
   settings: SettingsIcon
 };
