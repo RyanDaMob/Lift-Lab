@@ -144,3 +144,131 @@ async function readFinancialReport(sheets, config) {
   return { kind: "report", metrics, monthlyTrend };
 }
 
+export async function readRows(tab) {
+  const config = getTabConfig(tab);
+  if (!config) throw httpError(`Worksheet "${tab}" is not configured for this application.`, 404);
+
+  const sheets = await getSheetsClient();
+  await ensureTabExists(sheets, tab);
+
+  if (config.kind === "dashboard") return readDashboard(sheets, config);
+  if (config.kind === "report") return readFinancialReport(sheets, config);
+
+  const startColumn = config.startColumn || "A";
+  const startColumnIndex = columnIndex(startColumn);
+  const result = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: `${safeSheetName(tab)}!${startColumn}${config.headerRow}:ZZ`,
+    valueRenderOption: "UNFORMATTED_VALUE"
+  });
+  const values = result.data.values || [];
+  if (!values.length) {
+    throw httpError(`Worksheet "${tab}" does not contain its configured header row ${config.headerRow}.`, 422);
+  }
+
+  const headers = toHeaders(values[0]);
+  const sensitiveColumns = new Set(config.sensitiveColumns);
+  const presenceIndexes = config.presenceColumns.map(column => columnIndex(column) - startColumnIndex);
+  const rows = values.slice(1).map((cells, index) => {
+    const record = { _rowNumber: config.headerRow + index + 1 };
+    const present = presenceIndexes.some(i => i >= 0 && hasValue(cells[i]));
+    if (!present) return null;
+    headers.forEach((header, i) => {
+      const absoluteColumn = columnLetter(startColumnIndex + i + 1);
+      if (!sensitiveColumns.has(absoluteColumn)) record[header] = cells[i] ?? "";
+    });
+    return record;
+  }).filter(Boolean);
+
+  return {
+    kind: "table",
+    headerRow: config.headerRow,
+    headers,
+    formulaColumns: config.formulaColumns.map(column => columnLetter(columnIndex(column) - startColumnIndex + 1)),
+    editableColumns: config.editableColumns.map(column => columnLetter(columnIndex(column) - startColumnIndex + 1)),
+    sensitiveHeaders: headers.filter((_, index) => sensitiveColumns.has(columnLetter(index + 1))),
+    rows
+  };
+}
+
+export function getWritableFields(tab, headers, record) {
+  const config = getTabConfig(tab);
+  if (!config) throw httpError(`Worksheet "${tab}" is not configured for this application.`, 404);
+  if (!config.editableColumns?.length) {
+    throw httpError(`Worksheet "${tab}" is read-only in this application.`, 403);
+  }
+  if (!record || typeof record !== "object" || Array.isArray(record)) {
+    throw httpError("Expected a record object.", 400);
+  }
+
+  const entries = Object.entries(record);
+  if (!entries.length) throw httpError("Provide at least one editable field.", 400);
+
+  const startColumnIndex = columnIndex(config.startColumn || "A");
+  return entries.map(([header, value]) => {
+    const index = headers.indexOf(header);
+    if (index < 0) throw httpError(`Unknown column "${header}" for worksheet "${tab}".`, 400);
+    const column = columnLetter(startColumnIndex + index + 1);
+    if (config.formulaColumns.includes(column)) {
+      throw httpError(`Formula-driven column "${header}" is read-only.`, 400);
+    }
+    if (!config.editableColumns.includes(column)) {
+      throw httpError(`Column "${header}" is not editable.`, 400);
+    }
+    if (value !== null && typeof value === "object") {
+      throw httpError(`Column "${header}" must contain a scalar value.`, 400);
+    }
+    return { column, value: value ?? "" };
+  });
+}
+
+async function writeFields(sheets, tab, rowNumber, fields) {
+  const data = fields.map(({ column, value }) => ({
+    range: `${safeSheetName(tab)}!${column}${rowNumber}`,
+    values: [[value]]
+  }));
+  await sheets.spreadsheets.values.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      valueInputOption: "USER_ENTERED",
+      data
+    }
+  });
+}
+
+export async function appendRow(tab, record) {
+  const config = getTabConfig(tab);
+  if (!config) throw httpError(`Worksheet "${tab}" is not configured for this application.`, 404);
+
+  const sheet = await readRows(tab);
+  if (sheet.kind !== "table") throw httpError(`Worksheet "${tab}" cannot accept records.`, 403);
+  const fields = getWritableFields(tab, sheet.headers, record);
+  const lastUsedRow = sheet.rows.reduce((last, row) => Math.max(last, row._rowNumber), config.headerRow);
+  const rowNumber = lastUsedRow + 1;
+  if (rowNumber > config.endRow) {
+    throw httpError(`Worksheet "${tab}" has no preformatted input rows remaining through row ${config.endRow}; no data was written.`, 409);
+  }
+
+  const sheets = await getSheetsClient();
+  await writeFields(sheets, tab, rowNumber, fields);
+  return { rowNumber };
+}
+
+export async function updateRow(tab, rowNumber, record) {
+  const config = getTabConfig(tab);
+  if (!config) throw httpError(`Worksheet "${tab}" is not configured for this application.`, 404);
+  if (!Number.isInteger(rowNumber) || rowNumber <= config.headerRow) {
+    throw httpError(`Row number must be greater than header row ${config.headerRow}.`, 400);
+  }
+
+  const sheet = await readRows(tab);
+  if (sheet.kind !== "table") throw httpError(`Worksheet "${tab}" cannot be edited.`, 403);
+  const fields = getWritableFields(tab, sheet.headers, record);
+  if (!sheet.rows.some(row => row._rowNumber === rowNumber)) {
+    throw httpError(`No record exists at spreadsheet row ${rowNumber}.`, 404);
+  }
+
+  const sheets = await getSheetsClient();
+  await writeFields(sheets, tab, rowNumber, fields);
+  return { rowNumber };
+}
