@@ -87,13 +87,16 @@ async function ensureTabExists(sheets, tab) {
 }
 
 async function readDashboard(sheets, config) {
-  const ranges = config.ranges.map(range => `${safeSheetName("Dashboard")}!${range}`);
+  const ranges = [
+    ...config.ranges.map(range => `${safeSheetName("Dashboard")}!${range}`),
+    `${safeSheetName("Customers")}!B4:G200`
+  ];
   const result = await sheets.spreadsheets.values.batchGet({
     spreadsheetId,
     ranges,
     valueRenderOption: "UNFORMATTED_VALUE"
   });
-  const [kpiRange = [], noteRange = [], customerRange = []] =
+  const [kpiRange = [], noteRange = [], _dashboardCustomerSnapshot = [], customerDirectory = []] =
     (result.data.valueRanges || []).map(range => range.values || []);
 
   const metrics = [];
@@ -116,13 +119,30 @@ async function readDashboard(sheets, config) {
       .map(row => Object.fromEntries(activeColumns.map(item => [String(item.value), row[item.index] ?? ""])));
   };
 
+  const topCustomers = customerDirectory
+    .filter(row => hasValue(row[0]))
+    .map(row => ({
+      name: String(row[0]),
+      orders: Number(row[3] || 0),
+      units: Number(row[5] || 0),
+      spend: Number(row[4] || 0)
+    }))
+    .sort((a, b) => b.spend - a.spend)
+    .slice(0, 8)
+    .map(customer => ({
+      "Customer Name": customer.name,
+      Orders: customer.orders,
+      Units: customer.units,
+      "Total Spend (MMK)": customer.spend
+    }));
+
   return {
     kind: "dashboard",
     period: { startDate: "", endDate: "" },
     metrics,
     notes,
     monthlyTrend: [],
-    productSales: toRecords(customerRange)
+    productSales: topCustomers
   };
 }
 
