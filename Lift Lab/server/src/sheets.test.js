@@ -49,17 +49,32 @@ test("maps Products fields from column B because its header starts in B5", () =>
   );
 });
 
-test("keeps customer summaries, financial reports, dashboard, and Lists read-only", () => {
+test("allows editing customer contact details while keeping calculated fields read-only", () => {
+  assert.deepEqual(
+    getWritableFields("Customers", [
+      "Customer ID", "Customer Name", "Phone Number", "Address",
+      "Total Orders", "Total Spending (MMK)", "Total Units Purchased",
+      "Last Purchase Date", "Customer Type"
+    ], { "Customer Name": "Example Customer", "Phone Number": "09123456789", Address: "Yangon" }),
+    [
+      { column: "B", value: "Example Customer" },
+      { column: "C", value: "09123456789" },
+      { column: "D", value: "Yangon" }
+    ]
+  );
+  assert.throws(
+    () => getWritableFields("Customers", ["Customer ID", "Customer Name"], { "Customer ID": "CUST99999" }),
+    /Formula-driven column "Customer ID" is read-only/
+  );
+});
+
+test("keeps financial reports, dashboard, and Lists read-only", () => {
   assert.throws(
     () => getWritableFields("Financial Reports", ["Business KPI", "Value"], { Value: 100 }),
     /read-only/
   );
   assert.throws(
     () => getWritableFields("Dashboard", [], { "Total Revenue": 100 }),
-    /read-only/
-  );
-  assert.throws(
-    () => getWritableFields("Customers", ["Customer ID", "Customer Name"], { "Customer Name": "Example" }),
     /read-only/
   );
   assert.throws(
