@@ -329,7 +329,7 @@ export default function App() {
                     <h3>{currentPage.label} records</h3>
                     <p className="muted">{tableData.rows.length} rows · headers from spreadsheet row {tableData.headerRow}</p>
                   </div>
-                  {tableData.editableColumns.length > 0 && (
+                  {tableData.editableColumns.length > 0 && currentPage.id !== "Customers" && (
                     <button className="primary" onClick={() => { setEditing(null); setShowAdd(true); }}>+ Add record</button>
                   )}
                 </div>
