@@ -47,9 +47,9 @@ export const spreadsheetConfig = {
       presenceColumns: ["A", "B", "D"]
     },
     Customers: {
-      headerRow: 3, startColumn: "A", endRow: 500,
-      formulaColumns: ["A", "B", "C", "D", "E", "F", "G", "H", "I"],
-      editableColumns: [],
+      headerRow: 3, startColumn: "A", endRow: 200,
+      formulaColumns: ["A", "B", "D", "E", "F", "G", "H", "I"],
+      editableColumns: ["C"],
       sensitiveColumns: [],
       presenceColumns: ["B"]
     },
