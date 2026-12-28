@@ -129,11 +129,11 @@ export async function addInventoryMovement(input) {
   if (!allowed.includes(type)) throw error("Choose an incoming shipment, adjustment, return, or damage movement.");
   if (!productId) throw error("Choose a product.");
   if (!Number.isFinite(quantity) || quantity <= 0) throw error("Quantity must be greater than zero.");
-  if (type === "ADJUSTMENT" && !input.direction) throw error("Choose whether stock is added or removed.");
+  if (type === "ADJUSTMENT" && !["ADD", "REMOVE"].includes(String(input.direction || "").toUpperCase())) throw error("Choose whether stock is added or removed.");
   const inventory = await readRows("Inventory");
   const product = inventory.rows.find(row => String(row["Product ID"]) === productId);
   if (!product) throw error("Product not found in the Inventory worksheet.", 404);
-  const signedQuantity = type === "ADJUSTMENT" && input.direction === "REMOVE" ? -quantity : quantity;
+  const signedQuantity = type === "ADJUSTMENT" && String(input.direction).toUpperCase() === "REMOVE" ? -quantity : quantity;
   const status = type === "INCOMING" ? "Pending" : "Active";
   const row = [
     new Date().toISOString().slice(0, 10), productId, String(product["Product Name"] || ""),
