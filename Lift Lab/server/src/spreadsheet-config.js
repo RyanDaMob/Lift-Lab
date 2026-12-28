@@ -16,7 +16,7 @@ export const spreadsheetConfig = {
   tabs: {
     Dashboard: {
       kind: "dashboard",
-      ranges: ["A3:F9", "A11:B13", "I23:N30"]
+      ranges: ["A3:F9", "A11:B13", "I22:N30"]
     },
     Orders: {
       headerRow: 3, startColumn: "A", endRow: 500,
