@@ -28,7 +28,7 @@ type PageConfig = {
   tab: string;
   icon: string;
   available: boolean;
-  kind?: "dashboard" | "table";
+  kind?: "dashboard" | "report" | "table";
   headerRow?: number;
   editableColumns?: string[];
   sensitiveColumns?: string[];
@@ -61,7 +61,8 @@ type DashboardData = {
   productSales: DashboardRecord[];
 };
 
-type SheetData = TableData | DashboardData;
+type ReportData = { kind: "report"; metrics: DashboardMetric[]; monthlyTrend: DashboardRecord[] };
+type SheetData = TableData | DashboardData | ReportData;
 
 const icons: Record<string, LucideIcon> = {
   dashboard: BarChart3,
@@ -74,6 +75,7 @@ const icons: Record<string, LucideIcon> = {
   delivery: Truck,
   reports: Activity,
   instructions: BookOpen,
+  tasks: ClipboardList,
   settings: SettingsIcon
 };
 
@@ -115,7 +117,7 @@ function formatValue(value: CellValue | undefined, header = "") {
 function formatMetric(metric: DashboardMetric) {
   if (typeof metric.value !== "number") return formatValue(metric.value);
   const value = new Intl.NumberFormat("en").format(metric.value);
-  return /sales|profit|expenses|value|balances|received/i.test(metric.label) ? `${value} MMK` : value;
+  return /sales|revenue|cost|profit|expenses|value|balances|received|payment/i.test(metric.label) ? `${value} MMK` : value;
 }
 
 export default function App() {
@@ -127,6 +129,7 @@ export default function App() {
   const [pageId, setPageId] = useState("Dashboard");
   const [tableData, setTableData] = useState<TableData | null>(null);
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [reportData, setReportData] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(false);
   const [schemaLoading, setSchemaLoading] = useState(false);
   const [error, setError] = useState("");
@@ -166,6 +169,7 @@ export default function App() {
     setQuery("");
     setTableData(null);
     setDashboardData(null);
+    setReportData(null);
 
     if (!currentPage.available) {
       setLoading(false);
@@ -178,6 +182,7 @@ export default function App() {
       .then(data => {
         if (!active) return;
         if (data.kind === "dashboard") setDashboardData(data);
+        else if (data.kind === "report") setReportData(data);
         else setTableData(data);
       })
       .catch(e => {
@@ -234,6 +239,7 @@ export default function App() {
     setPages([]);
     setTableData(null);
     setDashboardData(null);
+    setReportData(null);
     setPageId("Dashboard");
     setError("");
   }
@@ -317,6 +323,7 @@ export default function App() {
 
         {schemaLoading || loading ? <div className="empty">Loading spreadsheet…</div> :
           dashboardData ? <Dashboard data={dashboardData} pages={pages} onOpen={setPageId} /> :
+            reportData ? <FinancialReport data={reportData} /> :
             tableData && currentPage ? (
               <section className="panel">
                 <div className="panel-head">
@@ -398,7 +405,7 @@ function Dashboard({ data, pages, onOpen }: { data: DashboardData; pages: PageCo
       </div>
       <div className="dashboard-grid">
         <DataTable title="Monthly trend" rows={data.monthlyTrend} />
-        <DataTable title="Sales by product" rows={data.productSales} />
+        <DataTable title="Top customers" rows={data.productSales} />
       </div>
       <section className="panel quick-panel">
         <h3>Quick actions</h3>
@@ -408,6 +415,25 @@ function Dashboard({ data, pages, onOpen }: { data: DashboardData; pages: PageCo
           ))}
         </div>
       </section>
+    </>
+  );
+}
+
+function FinancialReport({ data }: { data: ReportData }) {
+  return (
+    <>
+      <div className="welcome">
+        <div><p className="eyebrow">WORKBOOK SUMMARY</p><h1>Financial performance</h1><p className="muted">Figures and caveats are read from the Financial Reports worksheet.</p></div>
+      </div>
+      <div className="kpi-grid dashboard-metrics">
+        {data.metrics.map(metric => (
+          <div className="kpi" key={metric.label}>
+            <div className="kpi-top"><span>{metric.label}</span><BarChart3 size={18} /></div>
+            <strong>{formatMetric(metric)}</strong>
+          </div>
+        ))}
+      </div>
+      <DataTable title="Monthly performance" rows={data.monthlyTrend} />
     </>
   );
 }
