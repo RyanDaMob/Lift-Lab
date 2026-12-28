@@ -102,9 +102,9 @@ async function readDashboard(sheets, config) {
       if (hasValue(row[offset])) metrics.push({ label: String(row[offset]), value: row[offset + 1] ?? "" });
     }
   }
-  for (const row of noteRange) {
-    if (hasValue(row[0])) metrics.push({ label: String(row[0]), value: row[1] ?? "" });
-  }
+  const notes = noteRange
+    .filter(row => hasValue(row[0]))
+    .map(row => ({ label: String(row[0]), text: String(row[1] ?? "") }));
 
   const toRecords = values => {
     if (values.length < 2) return [];
@@ -120,6 +120,7 @@ async function readDashboard(sheets, config) {
     kind: "dashboard",
     period: { startDate: "", endDate: "" },
     metrics,
+    notes,
     monthlyTrend: [],
     productSales: toRecords(customerRange)
   };
