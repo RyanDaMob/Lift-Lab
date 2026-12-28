@@ -113,6 +113,7 @@ function formatValue(value: CellValue | undefined, header = "") {
 
 function formatMetric(metric: DashboardMetric) {
   if (typeof metric.value !== "number") return formatValue(metric.value);
+  if (/margin/i.test(metric.label)) return `${(metric.value * 100).toFixed(1)}%`;
   const value = new Intl.NumberFormat("en").format(metric.value);
   return /sales|revenue|cost|profit|expenses|value|balances|received|payment|average order value/i.test(metric.label) ? `${value} MMK` : value;
 }
