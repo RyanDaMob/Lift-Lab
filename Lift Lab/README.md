@@ -66,3 +66,16 @@ npm run dev
 - Customer formulas exported from Google Sheets may not behave correctly in Excel. Confirm the customer summary in Google Sheets itself before relying on it.
 - No rows are deleted by the website, reducing accidental data loss.
 - This is a local starter app, not a production-hardened public service.
+
+
+## Inventory management
+
+The Inventory page uses a separate `Stock Movements` ledger in the connected Google Sheet. On its first load, the server creates this tab and records the owner-confirmed physical starting count (ON Creatine: 3; Whey Protein: 0; Wellcore Creatine: 0), together with the last existing Orders row as the baseline. This avoids replaying old sales against today's physical count and leaves the original Inventory formulas and historical orders untouched.
+
+- Incoming shipments are recorded as Pending and do not increase available stock.
+- Marking a shipment Received adds its quantity to available stock.
+- Adjustments, resalable returns, and damaged quantities are recorded as separate movements.
+- Confirmed, Dispatched, and Delivered orders entered after the baseline are deducted from the physical count.
+- The ledger is an internal worksheet and is excluded from the unexpected-tabs warning.
+
+The initial physical count is a baseline, not a claim about historical units sold. Do not sort or insert rows into Orders outside the website; the baseline tracks the last existing order row so that only new order rows are deducted.
