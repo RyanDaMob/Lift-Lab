@@ -71,6 +71,10 @@ async function readLedger(api, spreadsheetId) {
   })).filter(row => row["Product ID"]);
 }
 
+export function calculatePhysicalStock({ baselineQuantity = 0, received = 0, adjustments = 0, returns = 0, damaged = 0, soldAfterCount = 0 }) {
+  return Number(baselineQuantity) + Number(received) + Number(adjustments) + Number(returns) - Number(damaged) - Number(soldAfterCount);
+}
+
 function baselineRow(ledger, productId) {
   return ledger.find(row => row["Product ID"] === productId && row["Movement Type"] === "OPENING_COUNT");
 }
@@ -106,7 +110,7 @@ export async function getInventoryOverview() {
     return {
       productId: id,
       productName: String(row["Product Name"] || ""),
-      physicalStock: baselineQuantity + received + adjustments + returns - damaged - soldAfterCount,
+      physicalStock: calculatePhysicalStock({ baselineQuantity, received, adjustments, returns, damaged, soldAfterCount }),
       incomingStock: incoming,
       baselineDate: baseline?.Date || "",
       movements: movements.length
