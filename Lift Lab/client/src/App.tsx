@@ -3,7 +3,6 @@ import {
   Activity,
   BarChart3,
   Boxes,
-  BookOpen,
   CircleDollarSign,
   ClipboardList,
   LogOut,
@@ -13,7 +12,6 @@ import {
   Search,
   Settings as SettingsIcon,
   ShoppingCart,
-  Truck,
   Users,
   X,
   type LucideIcon
@@ -28,7 +26,7 @@ type PageConfig = {
   tab: string;
   icon: string;
   available: boolean;
-  kind?: "dashboard" | "table";
+  kind?: "dashboard" | "report" | "table";
   headerRow?: number;
   editableColumns?: string[];
   sensitiveColumns?: string[];
@@ -57,11 +55,16 @@ type DashboardData = {
   kind: "dashboard";
   period: { startDate: CellValue; endDate: CellValue };
   metrics: DashboardMetric[];
+  notes: { label: string; text: string }[];
   monthlyTrend: DashboardRecord[];
   productSales: DashboardRecord[];
 };
 
-type SheetData = TableData | DashboardData;
+type ReportData = { kind: "report"; metrics: DashboardMetric[]; monthlyTrend: DashboardRecord[] };
+type InventoryProduct = { productId: string; productName: string; physicalStock: number; incomingStock: number; baselineDate: string; movements: number };
+type InventoryMovement = Record<string, CellValue> & { _rowNumber: number };
+type InventoryData = { products: InventoryProduct[]; ledger: InventoryMovement[] };
+type SheetData = TableData | DashboardData | ReportData;
 
 const icons: Record<string, LucideIcon> = {
   dashboard: BarChart3,
@@ -71,9 +74,8 @@ const icons: Record<string, LucideIcon> = {
   customers: Users,
   expenses: CircleDollarSign,
   purchases: ClipboardList,
-  delivery: Truck,
   reports: Activity,
-  instructions: BookOpen,
+  tasks: ClipboardList,
   settings: SettingsIcon
 };
 
@@ -100,6 +102,7 @@ function columnLetter(n: number) {
 
 function formatValue(value: CellValue | undefined, header = "") {
   if (value === undefined || value === null || value === "") return "—";
+  if (typeof value === "number" && /%|margin/i.test(header)) return `${(value * 100).toFixed(1)}%`;
   if (typeof value === "number" && /date|month|arrival|settlement/i.test(header)) {
     const date = new Date(Date.UTC(1899, 11, 30) + value * 86_400_000);
     if (!Number.isNaN(date.getTime())) {
@@ -114,8 +117,9 @@ function formatValue(value: CellValue | undefined, header = "") {
 
 function formatMetric(metric: DashboardMetric) {
   if (typeof metric.value !== "number") return formatValue(metric.value);
+  if (/margin/i.test(metric.label)) return `${(metric.value * 100).toFixed(1)}%`;
   const value = new Intl.NumberFormat("en").format(metric.value);
-  return /sales|profit|expenses|value|balances|received/i.test(metric.label) ? `${value} MMK` : value;
+  return /sales|revenue|cost|profit|expenses|value|balances|received|payment|average order value/i.test(metric.label) ? `${value} MMK` : value;
 }
 
 export default function App() {
@@ -127,6 +131,8 @@ export default function App() {
   const [pageId, setPageId] = useState("Dashboard");
   const [tableData, setTableData] = useState<TableData | null>(null);
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [reportData, setReportData] = useState<ReportData | null>(null);
+  const [inventoryData, setInventoryData] = useState<InventoryData | null>(null);
   const [loading, setLoading] = useState(false);
   const [schemaLoading, setSchemaLoading] = useState(false);
   const [error, setError] = useState("");
@@ -166,6 +172,8 @@ export default function App() {
     setQuery("");
     setTableData(null);
     setDashboardData(null);
+    setReportData(null);
+    setInventoryData(null);
 
     if (!currentPage.available) {
       setLoading(false);
@@ -174,11 +182,16 @@ export default function App() {
     }
 
     setLoading(true);
-    apiRequest<SheetData>(`/api/sheets/${encodeURIComponent(currentPage.tab)}`, token)
+    const request = currentPage.id === "Inventory"
+      ? apiRequest<InventoryData>("/api/inventory", token)
+      : apiRequest<SheetData>(`/api/sheets/${encodeURIComponent(currentPage.tab)}`, token);
+    request
       .then(data => {
         if (!active) return;
-        if (data.kind === "dashboard") setDashboardData(data);
-        else setTableData(data);
+        if (currentPage.id === "Inventory") setInventoryData(data as InventoryData);
+        else if ((data as SheetData).kind === "dashboard") setDashboardData(data as DashboardData);
+        else if ((data as SheetData).kind === "report") setReportData(data as ReportData);
+        else setTableData(data as TableData);
       })
       .catch(e => {
         if (active) setError(e instanceof Error ? e.message : "Could not load spreadsheet data.");
@@ -234,6 +247,8 @@ export default function App() {
     setPages([]);
     setTableData(null);
     setDashboardData(null);
+    setReportData(null);
+    setInventoryData(null);
     setPageId("Dashboard");
     setError("");
   }
@@ -317,6 +332,8 @@ export default function App() {
 
         {schemaLoading || loading ? <div className="empty">Loading spreadsheet…</div> :
           dashboardData ? <Dashboard data={dashboardData} pages={pages} onOpen={setPageId} /> :
+            reportData ? <FinancialReport data={reportData} /> :
+              inventoryData ? <InventoryManager data={inventoryData} token={token} onRefresh={() => setReloadKey(value => value + 1)} /> :
             tableData && currentPage ? (
               <section className="panel">
                 <div className="panel-head">
@@ -324,7 +341,7 @@ export default function App() {
                     <h3>{currentPage.label} records</h3>
                     <p className="muted">{tableData.rows.length} rows · headers from spreadsheet row {tableData.headerRow}</p>
                   </div>
-                  {tableData.editableColumns.length > 0 && (
+                  {tableData.editableColumns.length > 0 && !["Inventory", "DailyTasks"].includes(currentPage.id) && (
                     <button className="primary" onClick={() => { setEditing(null); setShowAdd(true); }}>+ Add record</button>
                   )}
                 </div>
@@ -380,13 +397,109 @@ export default function App() {
   );
 }
 
+
+function InventoryManager({ data, token, onRefresh }: { data: InventoryData; token: string; onRefresh: () => void }) {
+  const [showForm, setShowForm] = useState(false);
+  const [type, setType] = useState("INCOMING");
+  const [productId, setProductId] = useState(data.products[0]?.productId || "");
+  const [quantity, setQuantity] = useState("1");
+  const [direction, setDirection] = useState("ADD");
+  const [reference, setReference] = useState("");
+  const [notes, setNotes] = useState("");
+  const [busyRow, setBusyRow] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function saveMovement(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true); setError(""); setMessage("");
+    try {
+      await apiRequest("/api/inventory/movements", token, {
+        method: "POST",
+        body: JSON.stringify({ type, productId, quantity: Number(quantity), direction, reference, notes })
+      });
+      setShowForm(false); setQuantity("1"); setReference(""); setNotes("");
+      setMessage(type === "INCOMING" ? "Incoming shipment recorded. It is not included in available stock until received." : "Stock movement saved.");
+      onRefresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save stock movement."); }
+    finally { setSaving(false); }
+  }
+
+  async function receive(rowNumber: number) {
+    setBusyRow(rowNumber); setError(""); setMessage("");
+    try {
+      await apiRequest(`/api/inventory/shipments/${rowNumber}/receive`, token, { method: "POST" });
+      setMessage("Shipment received and added to available stock.");
+      onRefresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not receive shipment."); }
+    finally { setBusyRow(null); }
+  }
+
+  const pending = data.ledger.filter(row => row["Movement Type"] === "INCOMING" && row.Status !== "Received");
+  return (
+    <>
+      <section className="panel">
+        <div className="panel-head">
+          <div><h3>Live stock position</h3><p className="muted">Physical count baseline plus received stock and recorded movements. Historical sales are preserved.</p></div>
+          <button className="primary" onClick={() => setShowForm(true)}>+ Record stock movement</button>
+        </div>
+        <div className="kpi-grid dashboard-metrics">
+          {data.products.map(product => (
+            <div className="kpi" key={product.productId}>
+              <div className="kpi-top"><span>{product.productName}</span><Boxes size={18} /></div>
+              <strong>{formatValue(product.physicalStock, "Stock")}</strong>
+              <small className="muted">Available now · {product.incomingStock} incoming</small>
+            </div>
+          ))}
+        </div>
+        <div className="table-wrap">
+          <table><thead><tr><th>Product</th><th>Available now</th><th>Incoming</th><th>Last physical count</th><th>Movements</th></tr></thead>
+            <tbody>{data.products.map(p => <tr key={p.productId}><td>{p.productName}</td><td><b>{p.physicalStock}</b></td><td>{p.incomingStock}</td><td>{formatValue(p.baselineDate, "Date")}</td><td>{p.movements}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </section>
+
+      {pending.length > 0 && <section className="panel">
+        <h3>Incoming shipments</h3><p className="muted">These quantities do not count as available stock until you mark them received.</p>
+        <div className="table-wrap"><table><thead><tr><th>Date</th><th>Product</th><th>Quantity</th><th>Reference</th><th>Action</th></tr></thead>
+          <tbody>{pending.map(row => <tr key={row._rowNumber}><td>{String(row.Date || "—")}</td><td>{String(row["Product Name"] || "")}</td><td>{String(row.Quantity || 0)}</td><td>{String(row.Reference || "—")}</td><td><button className="text-btn" disabled={busyRow === row._rowNumber} onClick={() => receive(row._rowNumber)}>{busyRow === row._rowNumber ? "Receiving…" : "Mark received"}</button></td></tr>)}</tbody>
+        </table></div>
+      </section>}
+
+      <section className="panel">
+        <h3>Stock movement history</h3>
+        <div className="table-wrap"><table><thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Quantity</th><th>Status</th><th>Reference</th></tr></thead>
+          <tbody>{data.ledger.slice().reverse().map(row => <tr key={row._rowNumber}><td>{String(row.Date || "—")}</td><td>{String(row["Product Name"] || "")}</td><td>{String(row["Movement Type"] || "")}</td><td>{String(row.Quantity ?? "")}</td><td>{String(row.Status || "")}</td><td>{String(row.Reference || "—")}</td></tr>)}</tbody>
+        </table></div>
+      </section>
+
+      {(message || error) && <div className={error ? "notice error" : "notice"} role="status">{error || message}</div>}
+      {showForm && <div className="modal-backdrop"><form className="modal" onSubmit={saveMovement}>
+        <div className="modal-head"><h3>Record stock movement</h3><button type="button" className="icon-btn" onClick={() => setShowForm(false)} aria-label="Close"><X /></button></div>
+        <p className="muted">Incoming quantities stay separate until you mark the shipment received.</p>
+        <label>Movement type<select value={type} onChange={e => setType(e.target.value)}><option value="INCOMING">Incoming shipment</option><option value="ADJUSTMENT">Stock adjustment</option><option value="RETURN">Resalable return</option><option value="DAMAGE">Damaged stock</option></select></label>
+        <label>Product<select value={productId} onChange={e => setProductId(e.target.value)}>{data.products.map(p => <option key={p.productId} value={p.productId}>{p.productName}</option>)}</select></label>
+        {type === "ADJUSTMENT" && <label>Adjustment direction<select value={direction} onChange={e => setDirection(e.target.value)}><option value="ADD">Add stock</option><option value="REMOVE">Remove stock</option></select></label>}
+        <label>Quantity<input type="number" min="1" step="1" required value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
+        <label>Supplier / reference (optional)<input value={reference} onChange={e => setReference(e.target.value)} /></label>
+        <label>Notes (optional)<input value={notes} onChange={e => setNotes(e.target.value)} /></label>
+        {error && <p className="notice error">{error}</p>}
+        <div className="modal-actions"><button type="button" className="secondary" onClick={() => setShowForm(false)} disabled={saving}>Cancel</button><button className="primary" disabled={saving || !productId}>{saving ? "Saving…" : "Save movement"}</button></div>
+      </form></div>}
+    </>
+  );
+}
+
 function Dashboard({ data, pages, onOpen }: { data: DashboardData; pages: PageConfig[]; onOpen: (pageId: string) => void }) {
   const quickPages = pages.filter(page => ["Orders", "Products", "Inventory", "Expenses"].includes(page.id));
   return (
     <>
       <div className="welcome">
         <div><p className="eyebrow">WORKBOOK SUMMARY</p><h1>Business overview</h1><p className="muted">Formula-backed values from the Dashboard worksheet.</p></div>
-        <span className="date-pill">{formatValue(data.period.startDate)} – {formatValue(data.period.endDate)}</span>
+        {(data.period.startDate || data.period.endDate) && (
+          <span className="date-pill">{formatValue(data.period.startDate)} – {formatValue(data.period.endDate)}</span>
+        )}
       </div>
       <div className="kpi-grid dashboard-metrics">
         {data.metrics.map(metric => (
@@ -397,9 +510,17 @@ function Dashboard({ data, pages, onOpen }: { data: DashboardData; pages: PageCo
         ))}
       </div>
       <div className="dashboard-grid">
-        <DataTable title="Monthly trend" rows={data.monthlyTrend} />
-        <DataTable title="Sales by product" rows={data.productSales} />
+        {data.monthlyTrend.length > 0 && <DataTable title="Monthly trend" rows={data.monthlyTrend} />}
+        <DataTable title="Top customers" rows={data.productSales} />
       </div>
+      {data.notes.length > 0 && (
+        <section className="panel">
+          <h3>Workbook notes</h3>
+          {data.notes.map(note => (
+            <p key={note.label}><b>{note.label}:</b> {note.text}</p>
+          ))}
+        </section>
+      )}
       <section className="panel quick-panel">
         <h3>Quick actions</h3>
         <div className="quick-actions">
@@ -408,6 +529,25 @@ function Dashboard({ data, pages, onOpen }: { data: DashboardData; pages: PageCo
           ))}
         </div>
       </section>
+    </>
+  );
+}
+
+function FinancialReport({ data }: { data: ReportData }) {
+  return (
+    <>
+      <div className="welcome">
+        <div><p className="eyebrow">WORKBOOK SUMMARY</p><h1>Financial performance</h1><p className="muted">Figures and caveats are read from the Financial Reports worksheet.</p></div>
+      </div>
+      <div className="kpi-grid dashboard-metrics">
+        {data.metrics.map(metric => (
+          <div className="kpi" key={metric.label}>
+            <div className="kpi-top"><span>{metric.label}</span><BarChart3 size={18} /></div>
+            <strong>{formatMetric(metric)}</strong>
+          </div>
+        ))}
+      </div>
+      <DataTable title="Monthly performance" rows={data.monthlyTrend} />
     </>
   );
 }

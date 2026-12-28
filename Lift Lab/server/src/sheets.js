@@ -75,7 +75,7 @@ export async function getSpreadsheetStatus() {
   return {
     tabs,
     missingTabs: expectedNames.filter(name => !actualNames.has(name)),
-    additionalTabs: tabs.map(tab => tab.title).filter(name => !expectedNames.includes(name))
+    additionalTabs: tabs.map(tab => tab.title).filter(name => !expectedNames.includes(name) && !["Calc_Data", "Stock Movements"].includes(name))
   };
 }
 
@@ -87,41 +87,82 @@ async function ensureTabExists(sheets, tab) {
 }
 
 async function readDashboard(sheets, config) {
-  const ranges = config.ranges.map(range => `${safeSheetName("Dashboard")}!${range}`);
+  const ranges = [
+    ...config.ranges.map(range => `${safeSheetName("Dashboard")}!${range}`),
+    `${safeSheetName("Customers")}!B4:G200`
+  ];
   const result = await sheets.spreadsheets.values.batchGet({
     spreadsheetId,
     ranges,
     valueRenderOption: "UNFORMATTED_VALUE"
   });
-  const [summary = [], endDateRange = [], secondaryMetrics = [], monthlyRange = [], productRange = []] =
+  const [kpiRange = [], noteRange = [], _dashboardCustomerSnapshot = [], customerDirectory = []] =
     (result.data.valueRanges || []).map(range => range.values || []);
 
   const metrics = [];
-  for (const row of summary.slice(1)) {
-    if (hasValue(row[0])) metrics.push({ label: String(row[0]), value: row[1] ?? "" });
+  for (const row of kpiRange) {
+    for (const offset of [0, 2, 4]) {
+      if (hasValue(row[offset])) metrics.push({ label: String(row[offset]), value: row[offset + 1] ?? "" });
+    }
   }
-  for (const row of secondaryMetrics) {
-    if (hasValue(row[0])) metrics.push({ label: String(row[0]), value: row[1] ?? "" });
-  }
+  const notes = noteRange
+    .filter(row => hasValue(row[0]))
+    .map(row => ({ label: String(row[0]), text: String(row[1] ?? "") }));
 
   const toRecords = values => {
-    if (!values.length) return [];
-    const headers = toHeaders(values[0]);
+    if (values.length < 2) return [];
+    const header = values[0];
+    const activeColumns = header.map((value, index) => ({ value, index }))
+      .filter(item => hasValue(item.value));
     return values.slice(1)
-      .filter(row => row.some(hasValue))
-      .map(row => Object.fromEntries(headers.map((header, index) => [header, row[index] ?? ""])));
+      .filter(row => activeColumns.some(item => hasValue(row[item.index])))
+      .map(row => Object.fromEntries(activeColumns.map(item => [String(item.value), row[item.index] ?? ""])));
   };
+
+  const topCustomers = customerDirectory
+    .filter(row => hasValue(row[0]))
+    .map(row => ({
+      name: String(row[0]),
+      orders: Number(row[3] || 0),
+      units: Number(row[5] || 0),
+      spend: Number(row[4] || 0)
+    }))
+    .sort((a, b) => b.spend - a.spend)
+    .slice(0, 8)
+    .map(customer => ({
+      "Customer Name": customer.name,
+      Orders: customer.orders,
+      Units: customer.units,
+      "Total Spend (MMK)": customer.spend
+    }));
 
   return {
     kind: "dashboard",
-    period: {
-      startDate: summary[0]?.[1] ?? "",
-      endDate: endDateRange[0]?.[1] ?? ""
-    },
+    period: { startDate: "", endDate: "" },
     metrics,
-    monthlyTrend: toRecords(monthlyRange),
-    productSales: toRecords(productRange)
+    notes,
+    monthlyTrend: [],
+    productSales: topCustomers
   };
+}
+
+async function readFinancialReport(sheets, config) {
+  const ranges = config.ranges.map(range => `${safeSheetName("Financial Reports")}!${range}`);
+  const result = await sheets.spreadsheets.values.batchGet({
+    spreadsheetId,
+    ranges,
+    valueRenderOption: "UNFORMATTED_VALUE"
+  });
+  const [kpiRange = [], monthlyRange = []] =
+    (result.data.valueRanges || []).map(range => range.values || []);
+  const metrics = kpiRange.slice(1)
+    .filter(row => hasValue(row[0]))
+    .map(row => ({ label: String(row[0]), value: row[1] ?? "" }));
+  const headers = monthlyRange[0] || [];
+  const monthlyTrend = monthlyRange.slice(1)
+    .filter(row => row.some(hasValue))
+    .map(row => Object.fromEntries(headers.map((header, index) => [String(header || `Column ${index + 1}`), row[index] ?? ""])));
+  return { kind: "report", metrics, monthlyTrend };
 }
 
 export async function readRows(tab) {
@@ -132,10 +173,13 @@ export async function readRows(tab) {
   await ensureTabExists(sheets, tab);
 
   if (config.kind === "dashboard") return readDashboard(sheets, config);
+  if (config.kind === "report") return readFinancialReport(sheets, config);
 
+  const startColumn = config.startColumn || "A";
+  const startColumnIndex = columnIndex(startColumn);
   const result = await sheets.spreadsheets.values.get({
     spreadsheetId,
-    range: `${safeSheetName(tab)}!A${config.headerRow}:ZZ`,
+    range: `${safeSheetName(tab)}!${startColumn}${config.headerRow}:ZZ`,
     valueRenderOption: "UNFORMATTED_VALUE"
   });
   const values = result.data.values || [];
@@ -145,13 +189,14 @@ export async function readRows(tab) {
 
   const headers = toHeaders(values[0]);
   const sensitiveColumns = new Set(config.sensitiveColumns);
-  const presenceIndexes = config.presenceColumns.map(columnIndex);
+  const presenceIndexes = config.presenceColumns.map(column => columnIndex(column) - startColumnIndex);
   const rows = values.slice(1).map((cells, index) => {
     const record = { _rowNumber: config.headerRow + index + 1 };
-    const present = presenceIndexes.some(i => hasValue(cells[i]));
+    const present = presenceIndexes.some(i => i >= 0 && hasValue(cells[i]));
     if (!present) return null;
     headers.forEach((header, i) => {
-      if (!sensitiveColumns.has(columnLetter(i + 1))) record[header] = cells[i] ?? "";
+      const absoluteColumn = columnLetter(startColumnIndex + i + 1);
+      if (!sensitiveColumns.has(absoluteColumn)) record[header] = cells[i] ?? "";
     });
     return record;
   }).filter(Boolean);
@@ -160,8 +205,8 @@ export async function readRows(tab) {
     kind: "table",
     headerRow: config.headerRow,
     headers,
-    formulaColumns: config.formulaColumns,
-    editableColumns: config.editableColumns,
+    formulaColumns: config.formulaColumns.map(column => columnLetter(columnIndex(column) - startColumnIndex + 1)),
+    editableColumns: config.editableColumns.map(column => columnLetter(columnIndex(column) - startColumnIndex + 1)),
     sensitiveHeaders: headers.filter((_, index) => sensitiveColumns.has(columnLetter(index + 1))),
     rows
   };
@@ -180,10 +225,11 @@ export function getWritableFields(tab, headers, record) {
   const entries = Object.entries(record);
   if (!entries.length) throw httpError("Provide at least one editable field.", 400);
 
+  const startColumnIndex = columnIndex(config.startColumn || "A");
   return entries.map(([header, value]) => {
     const index = headers.indexOf(header);
     if (index < 0) throw httpError(`Unknown column "${header}" for worksheet "${tab}".`, 400);
-    const column = columnLetter(index + 1);
+    const column = columnLetter(startColumnIndex + index + 1);
     if (config.formulaColumns.includes(column)) {
       throw httpError(`Formula-driven column "${header}" is read-only.`, 400);
     }
