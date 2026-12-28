@@ -18,7 +18,7 @@ The application expects a Google Sheets version of the workbook with these tabs 
 | Products | Headers on row 5, columns B:Q; records begin row 6 |
 | Inventory | Headers on row 3; calculated stock values remain formula-driven |
 | Purchases | Headers on row 3 |
-| Customers | Headers on row 3; calculated customer summary is read-only |
+| Customers | Headers on row 3; name, phone and address are editable; IDs and lifetime metrics are formula-driven |
 | Expenses | Headers on row 3 |
 | Financial Reports | KPI section at A3:B18 and monthly performance at A21:G33 |
 | Daily Tasks | Headers on row 3; task status is editable |
