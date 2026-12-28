@@ -25,11 +25,11 @@ test("maps editable order fields to the workbook's original columns", () => {
 test("rejects formula-driven order calculations", () => {
   assert.throws(
     () => getWritableFields("Orders", orderHeaders, { "Total Sale (MMK)": 100 }),
-    /Formula-driven column "Total Sale (MMK)" is read-only/
+    (error) => error.message === 'Formula-driven column "Total Sale (MMK)" is read-only.'
   );
   assert.throws(
     () => getWritableFields("Orders", orderHeaders, { "Product Name": "Creatine" }),
-    /Formula-driven column "Product Name" is read-only/
+    (error) => error.message === 'Formula-driven column "Product Name" is read-only.'
   );
 });
 
