@@ -1,0 +1,16 @@
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+**/*credentials*.json
+**/*service-account*.json
+
+# Dependencies and build output
+**/node_modules/
+**/dist/
+
+# Private business workbooks
+*.xlsx
+
+# System files
+.DS_Store
