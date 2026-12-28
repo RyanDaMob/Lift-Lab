@@ -75,7 +75,7 @@ export async function getSpreadsheetStatus() {
   return {
     tabs,
     missingTabs: expectedNames.filter(name => !actualNames.has(name)),
-    additionalTabs: tabs.map(tab => tab.title).filter(name => !expectedNames.includes(name) && name !== "Calc_Data")
+    additionalTabs: tabs.map(tab => tab.title).filter(name => !expectedNames.includes(name) && !["Calc_Data", "Stock Movements"].includes(name))
   };
 }
 
