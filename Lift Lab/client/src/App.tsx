@@ -55,6 +55,7 @@ type DashboardData = {
   kind: "dashboard";
   period: { startDate: CellValue; endDate: CellValue };
   metrics: DashboardMetric[];
+  notes: { label: string; text: string }[];
   monthlyTrend: DashboardRecord[];
   productSales: DashboardRecord[];
 };
@@ -391,7 +392,9 @@ function Dashboard({ data, pages, onOpen }: { data: DashboardData; pages: PageCo
     <>
       <div className="welcome">
         <div><p className="eyebrow">WORKBOOK SUMMARY</p><h1>Business overview</h1><p className="muted">Formula-backed values from the Dashboard worksheet.</p></div>
-        <span className="date-pill">{formatValue(data.period.startDate)} – {formatValue(data.period.endDate)}</span>
+        {(data.period.startDate || data.period.endDate) && (
+          <span className="date-pill">{formatValue(data.period.startDate)} – {formatValue(data.period.endDate)}</span>
+        )}
       </div>
       <div className="kpi-grid dashboard-metrics">
         {data.metrics.map(metric => (
@@ -402,9 +405,17 @@ function Dashboard({ data, pages, onOpen }: { data: DashboardData; pages: PageCo
         ))}
       </div>
       <div className="dashboard-grid">
-        <DataTable title="Monthly trend" rows={data.monthlyTrend} />
+        {data.monthlyTrend.length > 0 && <DataTable title="Monthly trend" rows={data.monthlyTrend} />}
         <DataTable title="Top customers" rows={data.productSales} />
       </div>
+      {data.notes.length > 0 && (
+        <section className="panel">
+          <h3>Workbook notes</h3>
+          {data.notes.map(note => (
+            <p key={note.label}><b>{note.label}:</b> {note.text}</p>
+          ))}
+        </section>
+      )}
       <section className="panel quick-panel">
         <h3>Quick actions</h3>
         <div className="quick-actions">
