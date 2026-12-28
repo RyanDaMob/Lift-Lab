@@ -1,0 +1,27 @@
+name: Lift Lab checks
+
+on:
+  push:
+    branches:
+      - feature/match-sale-workbook
+  pull_request:
+    paths:
+      - "Lift Lab/**"
+      - ".github/workflows/lift-lab-ci.yml"
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Lift Lab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: "Lift Lab/package-lock.json"
+      - run: npm ci
+      - run: npm test --workspace server
+      - run: npm run build --workspace client
