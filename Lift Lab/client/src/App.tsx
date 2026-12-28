@@ -173,6 +173,7 @@ export default function App() {
     setTableData(null);
     setDashboardData(null);
     setReportData(null);
+    setInventoryData(null);
 
     if (!currentPage.available) {
       setLoading(false);
@@ -181,12 +182,16 @@ export default function App() {
     }
 
     setLoading(true);
-    apiRequest<SheetData>(`/api/sheets/${encodeURIComponent(currentPage.tab)}`, token)
+    const request = currentPage.id === "Inventory"
+      ? apiRequest<InventoryData>("/api/inventory", token)
+      : apiRequest<SheetData>(`/api/sheets/${encodeURIComponent(currentPage.tab)}`, token);
+    request
       .then(data => {
         if (!active) return;
-        if (data.kind === "dashboard") setDashboardData(data);
-        else if (data.kind === "report") setReportData(data);
-        else setTableData(data);
+        if (currentPage.id === "Inventory") setInventoryData(data as InventoryData);
+        else if ((data as SheetData).kind === "dashboard") setDashboardData(data as DashboardData);
+        else if ((data as SheetData).kind === "report") setReportData(data as ReportData);
+        else setTableData(data as TableData);
       })
       .catch(e => {
         if (active) setError(e instanceof Error ? e.message : "Could not load spreadsheet data.");
@@ -243,6 +248,7 @@ export default function App() {
     setTableData(null);
     setDashboardData(null);
     setReportData(null);
+    setInventoryData(null);
     setPageId("Dashboard");
     setError("");
   }
@@ -327,6 +333,7 @@ export default function App() {
         {schemaLoading || loading ? <div className="empty">Loading spreadsheet…</div> :
           dashboardData ? <Dashboard data={dashboardData} pages={pages} onOpen={setPageId} /> :
             reportData ? <FinancialReport data={reportData} /> :
+              inventoryData ? <InventoryManager data={inventoryData} token={token} onRefresh={() => setReloadKey(value => value + 1)} /> :
             tableData && currentPage ? (
               <section className="panel">
                 <div className="panel-head">
