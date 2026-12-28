@@ -48,8 +48,8 @@ export const spreadsheetConfig = {
     },
     Customers: {
       headerRow: 3, startColumn: "A", endRow: 200,
-      formulaColumns: ["A", "B", "D", "E", "F", "G", "H", "I"],
-      editableColumns: ["C"],
+      formulaColumns: ["A", "E", "F", "G", "H", "I"],
+      editableColumns: ["B", "C", "D"],
       sensitiveColumns: [],
       presenceColumns: ["B"]
     },
