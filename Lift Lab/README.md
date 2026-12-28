@@ -62,7 +62,7 @@ npm run dev
 - The website reads and writes only configured editable columns in the connected Google Sheet.
 - Formula-driven columns are read-only in the website; formulas remain the source of truth for calculations.
 - Customer and order contact fields are visible to the signed-in local administrator. Keep the app on a trusted computer/network and do not expose it publicly.
-- Inventory totals, reports, and dashboard KPIs depend on formulas in the Google Sheet. Verify formulas after importing the XLSX into Google Sheets.
+- Dashboard and financial report KPIs continue to use workbook formulas. The website Inventory page uses the separate Stock Movements ledger for the current physical count; the workbook's original Inventory formulas and history are left untouched.
 - Customer formulas exported from Google Sheets may not behave correctly in Excel. Confirm the customer summary in Google Sheets itself before relying on it.
 - No rows are deleted by the website, reducing accidental data loss.
 - This is a local starter app, not a production-hardened public service.
